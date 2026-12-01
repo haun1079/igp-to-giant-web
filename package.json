@@ -1,0 +1,13 @@
+{
+  "name": "igp-to-giant-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iGPSPORT FIT 自动上传捷安特 - 网页版",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

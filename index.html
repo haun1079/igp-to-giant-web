@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>骑行记录同步</title>
+<style>
+  :root {
+    --bg: #F2F2F7;
+    --card: #FFFFFF;
+    --sep: rgba(60, 60, 67, 0.12);
+    --fill: rgba(120, 120, 128, 0.12);
+    --label: #000000;
+    --secondary: rgba(60, 60, 67, 0.6);
+    --tertiary: rgba(60, 60, 67, 0.3);
+    --blue: #007AFF;
+    --blue-tint: rgba(0, 122, 255, 0.1);
+    --green: #34C759;
+    --orange: #FF9500;
+    --red: #FF3B30;
+    --console-bg: #1C1C1E;
+    --console-text: #E5E5EA;
+    --console-err: #FF453A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --card: #1C1C1E;
+      --sep: rgba(84, 84, 88, 0.36);
+      --fill: rgba(120, 120, 128, 0.24);
+      --label: #FFFFFF;
+      --secondary: rgba(235, 235, 245, 0.6);
+      --tertiary: rgba(235, 235, 245, 0.3);
+      --blue-tint: rgba(0, 122, 255, 0.18);
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    .row input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.5; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--label);
+    min-height: 100vh;
+    padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+    font-size: 17px;
+    line-height: 1.47;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+
+  /* ── 大标题 ── */
+  header { padding: calc(16px + env(safe-area-inset-top)) 4px 20px; }
+  header h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; }
+  header p { font-size: 15px; color: var(--secondary); margin-top: 4px; }
+
+  /* ── 分组卡片 (inset grouped) ── */
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    margin-bottom: 20px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: rise 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+  .card:nth-of-type(1) { animation-delay: 0.05s; }
+  .card:nth-of-type(2) { animation-delay: 0.12s; }
+  .card:nth-of-type(3) { animation-delay: 0.19s; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  .sec-title {
+    font-size: 13px; color: var(--secondary);
+    padding: 0 16px 7px; text-transform: none;
+  }
+  .rows { background: var(--card); }
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 44px; padding: 8px 16px;
+    position: relative;
+  }
+  .row + .row::before {
+    content: ""; position: absolute; top: 0; left: 16px; right: 0;
+    height: 1px; background: var(--sep);
+  }
+  .row label { font-size: 17px; white-space: nowrap; }
+  .row .grow { flex: 1; }
+  .row input[type="text"], .row input[type="password"], .row input[type="date"] {
+    border: none; outline: none; background: transparent;
+    font: inherit; color: var(--label);
+    text-align: right; flex: 1; min-width: 0;
+    font-size: 17px;
+  }
+  .row input::placeholder { color: var(--tertiary); }
+  .row input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.45; cursor: pointer;
+  }
+  .row.disabled label, .row.disabled input { color: var(--tertiary); }
+  .row .hintval {
+    display: none; margin-left: auto;
+    font-size: 15px; color: var(--secondary); text-align: right;
+  }
+  .row.hinted .hintval { display: block; }
+  .row.hinted input { display: none; }
+
+  .icon {
+    flex: none; width: 20px; display: flex; justify-content: center;
+    color: var(--secondary);
+  }
+  .icon svg { width: 17px; height: 17px; }
+
+  .hint { font-size: 13px; color: var(--secondary); padding: 7px 16px 12px; line-height: 1.5; }
+  .hint b { color: var(--label); font-weight: 500; }
+
+  /* ── iOS 分段控件（快捷日期） ── */
+  .seg-row { padding: 2px 16px 12px; }
+  .seg {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    background: var(--fill); border-radius: 9px;
+    padding: 2px; height: 32px; position: relative;
+  }
+  .seg .thumb {
+    position: absolute; top: 2px; bottom: 2px; left: 2px;
+    width: calc((100% - 4px) / 5);
+    background: var(--card); border-radius: 7px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.2s;
+    opacity: 0;
+  }
+  .seg.on .thumb { opacity: 1; }
+  .seg button {
+    height: auto; min-height: 0; padding: 0;
+    background: none; border-radius: 7px;
+    font-size: 13px; font-weight: 500; color: var(--secondary);
+    transition: color 0.15s;
+  }
+  .seg button:active:not(:disabled) { transform: none; }
+  .seg button.sel { color: var(--label); font-weight: 600; }
+
+  /* ── iOS 打勾选择行 ── */
+  .switch-row { cursor: pointer; user-select: none; }
+  .switch-row input { display: none; }
+  .switch-row .check {
+    flex: none; width: 22px; height: 22px;
+    display: none; align-items: center; justify-content: center;
+    color: var(--blue);
+    margin-left: auto;
+  }
+  .switch-row input:checked ~ .check {
+    display: flex;
+    animation: pop 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .check svg { width: 18px; height: 18px; }
+  @keyframes pop { from { transform: scale(0.5); opacity: 0; } }
+
+  /* ── 按钮 ── */
+  .btn-row { display: grid; gap: 12px; padding: 12px 16px 16px; }
+  button {
+    height: 50px; border: none; border-radius: 12px;
+    font: inherit; font-size: 17px; font-weight: 600;
+    cursor: pointer; width: 100%;
+    transition: transform 0.15s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-tinted { background: var(--blue-tint); color: var(--blue); }
+
+  /* ── iOS 风格指示器 ── */
+  .spinner { display: none; }
+  .busy .spinner { display: inline-flex; position: relative; width: 20px; height: 20px; }
+  .spinner i {
+    position: absolute; left: 9px; top: 1px; width: 2px; height: 5px;
+    border-radius: 1px; background: currentColor;
+    transform-origin: 1px 9px;
+    animation: fade 0.8s linear infinite;
+  }
+  .spinner i:nth-child(1) { transform: rotate(0deg); animation-delay: -0.8s; }
+  .spinner i:nth-child(2) { transform: rotate(45deg); animation-delay: -0.7s; }
+  .spinner i:nth-child(3) { transform: rotate(90deg); animation-delay: -0.6s; }
+  .spinner i:nth-child(4) { transform: rotate(135deg); animation-delay: -0.5s; }
+  .spinner i:nth-child(5) { transform: rotate(180deg); animation-delay: -0.4s; }
+  .spinner i:nth-child(6) { transform: rotate(225deg); animation-delay: -0.3s; }
+  .spinner i:nth-child(7) { transform: rotate(270deg); animation-delay: -0.2s; }
+  .spinner i:nth-child(8) { transform: rotate(315deg); animation-delay: -0.1s; }
+  @keyframes fade { 0% { opacity: 1; } 100% { opacity: 0.15; } }
+
+  /* ── 日志控制台（唯一的丰富区域） ── */
+  #resultCard { display: none; }
+  #console {
+    background: var(--console-bg); color: var(--console-text);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.7;
+    padding: 14px 16px; height: 300px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all;
+    font-variant-numeric: tabular-nums;
+  }
+  #console div { animation: lineIn 0.2s ease-out; }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(3px); } }
+  #console .err { color: var(--console-err); }
+  #console .ok { color: #30D158; }
+
+  /* ── 统计 ── */
+  .stats { display: none; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px 0 0; }
+  .stat {
+    background: var(--card); border-radius: 12px;
+    padding: 12px 8px; text-align: center;
+  }
+  .stat .num {
+    font-size: 24px; font-weight: 600; letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .lbl { font-size: 12px; color: var(--secondary); margin-top: 2px; }
+  .stat.wait .num { color: var(--orange); }
+  .stat.ok .num { color: var(--green); }
+  .stat.fail .num { color: var(--red); }
+  .stat.zero .num { color: var(--secondary); }
+
+  footer {
+    text-align: center; color: var(--tertiary);
+    font-size: 13px; margin-top: 8px; line-height: 1.6;
+  }
+  footer a { color: var(--secondary); text-decoration: none; }
+  footer a:active { opacity: 0.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>骑行记录同步</h1>
+    <p>iGPSPORT 码表记录同步到捷安特骑行</p>
+  </header>
+
+  <div class="card">
+    <div class="sec-title">账号</div>
+    <div class="rows">
+      <div class="row switch-row">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+        <label>两个平台使用相同账号</label>
+        <input type="checkbox" id="sameAcc" checked>
+        <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+      </div>
+      <div class="row">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.9.36 1.78.7 2.62a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.46-1.27a2 2 0 0 1 2.11-.45c.84.34 1.72.57 2.62.7A2 2 0 0 1 22 16.92z"/></svg></span>
+        <label class="grow">iGPSPORT 手机号</label>
+        <input id="igpUser" type="text" placeholder="填写账号" autocomplete="off" inputmode="numeric">
+      </div>
+      <div class="row">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <label class="grow">iGPSPORT 密码</label>
+        <input id="igpPass" type="password" placeholder="填写密码" autocomplete="new-password">
+      </div>
+      <div class="row" id="giantUserRow">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+        <label class="grow">捷安特手机号</label>
+        <input id="giantUser" type="text" placeholder="填写捷安特账号" disabled>
+        <span class="hintval">将使用 iGPSPORT 账号登录</span>
+      </div>
+      <div class="row" id="giantPassRow">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>
+        <label class="grow">捷安特密码</label>
+        <input id="giantPass" type="password" placeholder="填写捷安特密码" disabled>
+        <span class="hintval">将使用 iGPSPORT 密码</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-title">同步范围</div>
+    <div class="rows">
+      <div class="row">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+        <label class="grow">起始日期</label>
+        <input id="startDate" type="date">
+      </div>
+      <div class="row">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 16l2 2 4-4"/></svg></span>
+        <label class="grow">截止日期</label>
+        <input id="endDate" type="date" placeholder="至今">
+      </div>
+    </div>
+    <div class="seg-row">
+      <div class="seg" id="quickSeg">
+        <span class="thumb"></span>
+        <button type="button" data-r="today">今天</button>
+        <button type="button" data-r="yesterday">昨天</button>
+        <button type="button" data-r="week">本周</button>
+        <button type="button" data-r="lastweek">上周</button>
+        <button type="button" data-r="month">本月</button>
+      </div>
+    </div>
+    <div class="hint" id="winHint">首次使用须填起始日期。服务器已有同步历史时，不填日期将增量同步最近 30 天，已有记录自动跳过</div>
+    <div class="hint" style="padding-top:0"><b>预览</b>只查询不上传，<b>开始同步</b>会下载 FIT 并上传到捷安特</div>
+  </div>
+
+  <div class="card">
+    <div class="btn-row">
+      <button class="btn-tinted" id="btnPreview" onclick="start('preview')">预览</button>
+      <button class="btn-primary" id="btnSync" onclick="start('sync')">开始同步</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard">
+    <div class="sec-title">执行日志</div>
+    <div id="console"></div>
+    <div class="stats" id="stats">
+      <div class="stat wait"><div class="num" id="stToUpload">0</div><div class="lbl">待上传</div></div>
+      <div class="stat zero"><div class="num" id="stDone">0</div><div class="lbl">已上传</div></div>
+      <div class="stat zero"><div class="num" id="stFail">0</div><div class="lbl">失败</div></div>
+    </div>
+  </div>
+
+  <footer>
+    账号密码仅在本次会话的内存中使用，不会被保存<br>
+    接口来自开源逆向项目，仅供个人学习使用<br>
+    <a href="/api/status" target="_blank">资源状态</a>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null, timer = null;
+
+/* 账号相同联动 */
+$("sameAcc").addEventListener("change", () => {
+  const same = $("sameAcc").checked;
+  ["giantUser", "giantPass"].forEach((id) => { $(id).disabled = same; $(id).value = ""; });
+  $("giantUserRow").classList.toggle("disabled", same);
+  $("giantUserRow").classList.toggle("hinted", same);
+  $("giantPassRow").classList.toggle("disabled", same);
+  $("giantPassRow").classList.toggle("hinted", same);
+});
+/* 初始状态: 默认勾选, 捷安特两行显示提示词 */
+$("giantUserRow").classList.add("hinted");
+$("giantPassRow").classList.add("hinted");
+/* 整行可点, 扩大点击区域 */
+document.querySelector(".switch-row").addEventListener("click", (e) => {
+  $("sameAcc").checked = !$("sameAcc").checked;
+  $("sameAcc").dispatchEvent(new Event("change"));
+});
+
+/* ── 快捷日期分段控件 ── */
+const pad2 = (n) => String(n).padStart(2, "0");
+const fmtDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+/* 本周一（中国习惯周一为一周开始），weekOffset=0 本周 / -1 上周 */
+const mondayOf = (weekOffset) => {
+  const now = new Date();
+  const dow = (now.getDay() + 6) % 7;
+  return addDays(now, -dow + weekOffset * 7);
+};
+
+const QUICK_RANGES = {
+  today:     () => [new Date(), new Date()],
+  yesterday: () => [addDays(new Date(), -1), addDays(new Date(), -1)],
+  week:      () => [mondayOf(0), addDays(mondayOf(0), 6)],
+  lastweek:  () => [mondayOf(-1), addDays(mondayOf(-1), 6)],
+  month:     () => {
+    const n = new Date();
+    return [new Date(n.getFullYear(), n.getMonth(), 1),
+            new Date(n.getFullYear(), n.getMonth() + 1, 0)];
+  },
+};
+
+const seg = $("quickSeg");
+const segButtons = [...seg.querySelectorAll("button")];
+
+function selectSeg(idx) {
+  seg.classList.add("on");
+  seg.querySelector(".thumb").style.transform = `translateX(${idx * 100}%)`;
+  segButtons.forEach((b, i) => b.classList.toggle("sel", i === idx));
+}
+function clearSeg() {
+  seg.classList.remove("on");
+  segButtons.forEach((b) => b.classList.remove("sel"));
+}
+
+segButtons.forEach((btn, idx) => {
+  btn.addEventListener("click", () => {
+    const [s, e] = QUICK_RANGES[btn.dataset.r]();
+    $("startDate").value = fmtDate(s);
+    $("endDate").value = fmtDate(e);
+    selectSeg(idx);
+  });
+});
+/* 手动改日期时取消快捷选中 */
+["startDate", "endDate"].forEach((id) => {
+  $(id).addEventListener("input", clearSeg);
+});
+
+/* 数字缓动 */
+function tween(el, to) {
+  const from = parseInt(el.textContent, 10) || 0;
+  if (from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), dur = 500;
+  const step = (t) => {
+    const p = Math.min((t - t0) / dur, 1);
+    const e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* 日志语义标记 → 文本样式 */
+function renderLine(l) {
+  let cls = "";
+  let s = esc(l)
+    .replace(/[✅❌]/g, "")
+    .replace(/════/g, "────")
+    .replace(/\s+/g, " ").trim();
+  if (l.includes("❌")) cls = "err";
+  else if (l.includes("失败") || l.includes("异常")) cls = "err";
+  else if (l.includes("✅") || l.includes("完成")) cls = "ok";
+  return `<div class="${cls}">${s}</div>`;
+}
+
+async function start(mode) {
+  const igpUser = $("igpUser").value.trim();
+  const igpPass = $("igpPass").value;
+  const giantUser = $("sameAcc").checked ? igpUser : $("giantUser").value.trim();
+  const giantPass = $("sameAcc").checked ? igpPass : $("giantPass").value;
+  const start = $("startDate").value;
+  const end = $("endDate").value;
+
+  if (!igpUser || !igpPass) return alert("请填写 iGPSPORT 账号密码");
+  if (!giantUser || !giantPass) return alert("请填写捷安特账号密码");
+  if (!start && !end && !confirm("未指定日期。\n\n服务器没有同步历史时会提示填写起止日期；已有同步历史时将增量同步最近 30 天。\n\n继续吗？")) return;
+
+  setBusy(true);
+  $("resultCard").style.display = "block";
+  $("console").innerHTML = "";
+  $("stats").style.display = "grid";
+  tween($("stToUpload"), 0); tween($("stDone"), 0); tween($("stFail"), 0);
+  document.querySelectorAll(".stat").forEach((el) => {
+    el.classList.remove("ok", "fail", "zero");
+    el.classList.add("wait");
+  });
+
+  try {
+    const resp = await fetch("/api/" + mode, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ igpUser, igpPass, giantUser, giantPass, start, end }),
+    });
+    const ct = (resp.headers.get("content-type") || "").includes("application/json");
+    if (!ct) throw new Error("当前打开的是静态预览页，没有同步接口。请使用线上分享链接进行操作");
+    const data = await resp.json();
+    if (data.error) { alert(data.error); setBusy(false); return; }
+    jobId = data.jobId;
+    timer = setInterval(poll, 1200);
+  } catch (e) {
+    alert(e.message.includes("静态预览") || e.message.includes("Failed to fetch")
+      ? e.message
+      : "请求失败: " + e.message);
+    setBusy(false);
+  }
+}
+
+async function poll() {
+  if (!jobId) return;
+  try {
+    const resp = await fetch("/api/job/" + jobId);
+    const ct = (resp.headers.get("content-type") || "").includes("application/json");
+    if (!ct) return; /* 后端不可用，静默等待下轮 */
+    const data = await resp.json();
+    const con = $("console");
+    const atBottom = con.scrollTop + con.clientHeight >= con.scrollHeight - 30;
+    con.innerHTML = data.log.map(renderLine).join("");
+    if (atBottom) con.scrollTop = con.scrollHeight;
+
+    if (data.summary) {
+      const s = data.summary;
+      tween($("stToUpload"), s.toUpload || 0);
+      tween($("stDone"), (s.uploaded || 0) + (s.serverSkip || 0));
+      tween($("stFail"), s.failed || 0);
+      const done = data.status === "done" || data.status === "error";
+      if (done) {
+        clearInterval(timer); timer = null;
+        setBusy(false);
+        document.querySelectorAll(".stat").forEach((el) => {
+          el.classList.remove("wait");
+          const isFail = el.querySelector(".lbl").textContent === "失败";
+          const isDone = el.querySelector(".lbl").textContent === "已上传";
+          const n = parseInt(el.querySelector(".num").textContent, 10) || 0;
+          el.classList.add(
+            isFail ? (n > 0 ? "fail" : "zero")
+            : isDone ? (n > 0 ? "ok" : "zero")
+            : (n > 0 ? "ok" : "zero")
+          );
+        });
+        if (data.status === "error" && data.error) {
+          con.innerHTML += `<div class="err">任务失败: ${esc(data.error)}</div>`;
+        }
+      }
+    }
+  } catch (e) { /* 轮询失败忽略，下轮重试 */ }
+}
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+function setBusy(busy) {
+  $("btnPreview").disabled = busy;
+  $("btnSync").disabled = busy;
+  const labels = { btnPreview: "预览", btnSync: "开始同步" };
+  for (const [id, label] of Object.entries(labels)) {
+    $(id).innerHTML = busy
+      ? `<span class="spinner">${"<i></i>".repeat(8)}</span>${label}中`
+      : label;
+  }
+  document.body.classList.toggle("busy", busy);
+}
+</script>
+</body>
+</html>
