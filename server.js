@@ -472,6 +472,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         status: job.status,
         log: job.lines.slice(-400),
+        totalLines: job.lines.length,
         summary: job.summary,
         error: job.error || null,
       });
