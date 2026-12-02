@@ -472,15 +472,20 @@ async function poll() {
     con.innerHTML = data.log.map(renderLine).join("");
     if (atBottom) con.scrollTop = con.scrollHeight;
 
+    /* 结束处理必须在 summary 判断之外: 登录失败等错误发生在 summary 生成之前 */
+    const finished = data.status === "done" || data.status === "error";
+    if (finished) {
+      clearInterval(timer); timer = null;
+      setBusy(false);
+      jobId = null;
+    }
+
     if (data.summary) {
       const s = data.summary;
       tween($("stToUpload"), s.toUpload || 0);
       tween($("stDone"), (s.uploaded || 0) + (s.serverSkip || 0));
       tween($("stFail"), s.failed || 0);
-      const done = data.status === "done" || data.status === "error";
-      if (done) {
-        clearInterval(timer); timer = null;
-        setBusy(false);
+      if (finished) {
         document.querySelectorAll(".stat").forEach((el) => {
           el.classList.remove("wait");
           const isFail = el.querySelector(".lbl").textContent === "失败";
@@ -492,10 +497,14 @@ async function poll() {
             : (n > 0 ? "ok" : "zero")
           );
         });
-        if (data.status === "error" && data.error) {
-          con.innerHTML += `<div class="err">任务失败: ${esc(data.error)}</div>`;
-        }
       }
+    }
+
+    if (data.status === "error") {
+      const msg = data.error || "任务失败";
+      con.innerHTML += `<div class="err">任务失败: ${esc(msg)}</div>`;
+      con.scrollTop = con.scrollHeight;
+      alert(msg);
     }
   } catch (e) { /* 轮询失败忽略，下轮重试 */ }
 }

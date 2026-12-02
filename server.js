@@ -62,9 +62,9 @@ class IGPSportClient {
     return null;
   }
 
-  async getAllActivities(log) {
+  async getAllActivities(cutoffMs, log) {
     const acts = [];
-    let page = 1, totalPages = 1;
+    let page = 1, totalPages = 1, stoppedEarly = false;
     while (page <= totalPages) {
       const url = `${IGPS_BASE}/web-gateway/web-analyze/activity/queryMyActivity?pageNo=${page}&pageSize=20&reqType=0&sort=1`;
       const resp = await fetch(url, {
@@ -74,20 +74,31 @@ class IGPSportClient {
       if (data.code !== 0) throw new Error(`iGPSPORT 获取列表失败: ${data.message}`);
       const rows = (data.data && data.data.rows) || [];
       totalPages = (data.data && data.data.totalPage) || 1;
+
+      let minTs = null;
       for (const item of rows) {
+        const t = this.parseTime(item);
+        if (t) minTs = minTs === null ? t.getTime() : Math.min(minTs, t.getTime());
         acts.push({
           rideId: String(item.rideId || ""),
           title: String(item.title || ""),
-          time: this.parseTime(item),
+          time: t,
           distance: parseFloat(item.rideDistance || 0),
           duration: parseInt(item.totalMovingTime || 0, 10),
         });
       }
       if (log) log(`[iGP] 第 ${page}/${totalPages} 页: ${rows.length} 条`);
+
+      // 列表按时间倒序, 本页最早记录已早于窗口起点 → 后面的页更旧, 直接止损
+      if (cutoffMs && minTs !== null && minTs < cutoffMs) {
+        stoppedEarly = true;
+        break;
+      }
       if (!rows.length) break;
       page += 1;
       await sleep(300);
     }
+    if (stoppedEarly && log) log(`[iGP] 窗口外数据不再翻页（省 ${Math.max(totalPages - page, 0)} 页请求）`);
     return acts;
   }
 
@@ -246,12 +257,12 @@ async function runJob(job, params) {
   const state = loadState();
   log(`本地历史已同步 ${Object.keys(state.uploaded).length} 条`);
 
-  // 1. iGP 登录 + 列表
+  // 1. iGP 登录 + 列表（按窗口起点提前止损翻页）
   const igp = new IGPSportClient(igpUser, igpPass);
   log("[iGP] 登录中...");
   await igp.login();
   log("[iGP] 登录成功，拉取活动列表...");
-  const acts = await igp.getAllActivities(log);
+  const acts = await igp.getAllActivities(startDt.getTime(), log);
   log(`[iGP] 共 ${acts.length} 条记录`);
   const inRange = acts.filter((a) => inWindow(a, startDt, endDt));
   log(`窗口内 ${inRange.length} 条`);
