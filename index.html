@@ -52,7 +52,6 @@
   /* ── 大标题 ── */
   header { padding: calc(16px + env(safe-area-inset-top)) 4px 20px; }
   header h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; }
-  header p { font-size: 15px; color: var(--secondary); margin-top: 4px; }
 
   /* ── 分组卡片 (inset grouped) ── */
   .card {
@@ -69,10 +68,6 @@
   .card:nth-of-type(3) { animation-delay: 0.19s; }
   @keyframes rise { to { opacity: 1; transform: none; } }
 
-  .sec-title {
-    font-size: 13px; color: var(--secondary);
-    padding: 0 16px 7px; text-transform: none;
-  }
   .rows { background: var(--card); }
   .row {
     display: flex; align-items: center; gap: 12px;
@@ -91,27 +86,16 @@
     text-align: right; flex: 1; min-width: 0;
     font-size: 17px;
   }
-  .row input::placeholder { color: var(--tertiary); }
   .row input[type="date"]::-webkit-calendar-picker-indicator {
     opacity: 0.45; cursor: pointer;
   }
   .row.disabled label, .row.disabled input { color: var(--tertiary); }
-  .row .hintval {
-    display: none; margin-left: auto;
-    font-size: 15px; color: var(--secondary); text-align: right;
-  }
-  .row.hinted .hintval { display: block; }
-  .row.hinted input { display: none; }
 
   .icon {
     flex: none; width: 20px; display: flex; justify-content: center;
     color: var(--secondary);
   }
   .icon svg { width: 17px; height: 17px; }
-
-  .hint { font-size: 13px; color: var(--secondary); padding: 7px 16px 12px; line-height: 1.5; }
-  .hint b { color: var(--label); font-weight: 500; }
-  .hint + .hint { padding-top: 0; }
 
   /* ── iOS 分段控件（快捷日期） ── */
   .seg-row { padding: 2px 16px 12px; }
@@ -255,13 +239,11 @@
 <div class="wrap">
   <header>
     <h1>骑行记录同步</h1>
-    <p>iGPSPORT 码表记录同步到捷安特骑行</p>
   </header>
 
   <div class="card">
-    <div class="sec-title">账号</div>
     <div class="rows">
-      <div class="row switch-row" id="sameAccRow" role="switch" tabindex="0" aria-checked="true" aria-label="两个平台使用相同账号">
+      <div class="row switch-row" id="sameAccRow" role="switch" tabindex="0" aria-checked="true">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
         <label>两个平台使用相同账号</label>
         <input type="checkbox" id="sameAcc" checked>
@@ -270,30 +252,27 @@
       <div class="row">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.9.36 1.78.7 2.62a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.46-1.27a2 2 0 0 1 2.11-.45c.84.34 1.72.57 2.62.7A2 2 0 0 1 22 16.92z"/></svg></span>
         <label class="grow">iGPSPORT 手机号</label>
-        <input id="igpUser" type="text" placeholder="填写账号" autocomplete="off" inputmode="numeric">
+        <input id="igpUser" type="text" autocomplete="off" inputmode="numeric">
       </div>
       <div class="row">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
         <label class="grow">iGPSPORT 密码</label>
-        <input id="igpPass" type="password" placeholder="填写密码" autocomplete="new-password">
+        <input id="igpPass" type="password" autocomplete="new-password">
       </div>
       <div class="row" id="giantUserRow">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
         <label class="grow">捷安特手机号</label>
-        <input id="giantUser" type="text" placeholder="填写捷安特账号" disabled>
-        <span class="hintval">将使用 iGPSPORT 账号登录</span>
+        <input id="giantUser" type="text" disabled>
       </div>
       <div class="row" id="giantPassRow">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>
         <label class="grow">捷安特密码</label>
-        <input id="giantPass" type="password" placeholder="填写捷安特密码" disabled>
-        <span class="hintval">将使用 iGPSPORT 密码</span>
+        <input id="giantPass" type="password" disabled>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <div class="sec-title">同步范围</div>
     <div class="rows">
       <div class="row">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
@@ -303,7 +282,7 @@
       <div class="row">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 16l2 2 4-4"/></svg></span>
         <label class="grow">截止日期</label>
-        <input id="endDate" type="date" placeholder="至今">
+        <input id="endDate" type="date">
       </div>
     </div>
     <div class="seg-row">
@@ -316,8 +295,6 @@
         <button type="button" data-r="month">本月</button>
       </div>
     </div>
-    <div class="hint" id="winHint">首次使用须填起始日期。服务器已有同步历史时，不填日期将增量同步最近 30 天，已有记录自动跳过</div>
-    <div class="hint"><b>预览</b>只查询不上传，<b>开始同步</b>会下载 FIT 并上传到捷安特</div>
   </div>
 
   <div class="card">
@@ -328,7 +305,6 @@
   </div>
 
   <div class="card" id="resultCard">
-    <div class="sec-title">执行日志</div>
     <div id="console"></div>
     <div class="stats" id="stats">
       <div class="stat wait"><div class="num" id="stToUpload">0</div><div class="lbl">待上传</div></div>
@@ -364,14 +340,9 @@ $("sameAcc").addEventListener("change", () => {
   const same = $("sameAcc").checked;
   ["giantUser", "giantPass"].forEach((id) => { $(id).disabled = same; $(id).value = ""; });
   $("giantUserRow").classList.toggle("disabled", same);
-  $("giantUserRow").classList.toggle("hinted", same);
   $("giantPassRow").classList.toggle("disabled", same);
-  $("giantPassRow").classList.toggle("hinted", same);
   $("sameAccRow").setAttribute("aria-checked", String(same));
 });
-/* 初始状态: 默认勾选, 捷安特两行显示提示词 */
-$("giantUserRow").classList.add("hinted");
-$("giantPassRow").classList.add("hinted");
 /* 整行可点, 扩大点击区域 */
 $("sameAccRow").addEventListener("click", () => {
   $("sameAcc").checked = !$("sameAcc").checked;
